@@ -1,0 +1,17 @@
+{
+  "name": "whatsapp-admin-exporter",
+  "version": "1.1.0",
+  "description": "Chrome extension: export WhatsApp group admins to Excel or PDF",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "vendor": "node -e \"const f=require('fs');f.copyFileSync('node_modules/libphonenumber-js/bundle/libphonenumber-min.js','lib/libphonenumber-min.js');f.copyFileSync('node_modules/xlsx/dist/xlsx.full.min.js','lib/xlsx.full.min.js');f.copyFileSync('node_modules/libphonenumber-js/LICENSE','lib/LICENSE-libphonenumber-js.txt');f.copyFileSync('node_modules/xlsx/LICENSE','lib/LICENSE-sheetjs.txt')\""
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.8",
+    "libphonenumber-js": "^1.13.17",
+    "playwright": "^1.65.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "private": true
+}

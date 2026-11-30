@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Whatsapp Admin Exporter</title>
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    body { width: 360px; margin: 0; }
+    header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: var(--ink); color: #fff; }
+    header img { width: 34px; height: 34px; border-radius: 8px; box-shadow: 0 0 0 1px rgb(255 255 255 / .18); }
+    header h1 { font-size: 15px; font-weight: 650; margin: 0; letter-spacing: -.01em; white-space: nowrap; }
+    .local { display: flex; align-items: center; gap: 5px; margin-top: 1px; font-size: 12px; color: #cfe0e2; }
+    .local svg { width: 12px; height: 12px; }
+
+    .tally { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); background: var(--surface); }
+    .tally div { padding: 14px 16px 12px; }
+    .tally div + div { border-left: 1px solid var(--line); }
+    .tally dd { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .tally dt { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .tally .crown dd { color: var(--seal-text); }
+    .tally.empty dd { color: var(--track); }
+
+    main { padding: 14px 16px 4px; }
+    section + section { margin-top: 16px; }
+    h2 { font-size: 13px; font-weight: 650; margin: 0 0 8px; }
+
+    #status { min-height: 18px; margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+    #status.error { color: var(--danger); }
+    #status.ok { color: var(--ok); }
+
+    details { margin-top: 10px; border-left: 3px solid var(--seal); background: var(--seal-wash); border-radius: 0 8px 8px 0; padding: 8px 10px; }
+    summary { cursor: pointer; font-size: 12.5px; font-weight: 600; }
+    details p { font-size: 12px; color: var(--muted); margin: 6px 0; }
+    #missingList { max-height: 120px; overflow-y: auto; margin: 0; padding-left: 18px; font-size: 12.5px; }
+
+    .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; cursor: pointer; font-size: 13px; }
+    .switch + .switch { border-top: 1px solid var(--line); }
+    .switch input { appearance: none; flex: none; width: 34px; height: 20px; margin: 0; border-radius: 10px; background: var(--track); position: relative; cursor: pointer; transition: background .15s; }
+    .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .15s; }
+    .switch input:checked { background: var(--primary); }
+    .switch input:checked::after { transform: translateX(14px); }
+
+    .exports { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; }
+
+    footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+    #clear { background: none; border: 0; padding: 4px 0; font: inherit; color: var(--danger); cursor: pointer; }
+    #clear:disabled { color: var(--muted); opacity: .5; cursor: default; }
+    @media (prefers-reduced-motion: reduce) { .switch input, .switch input::after { transition: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="">
+    <div>
+      <h1>Whatsapp Admin Exporter</h1>
+      <span class="local" title="Nothing is uploaded. Scans read WhatsApp's cache in this browser.">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1a3.5 3.5 0 0 0-3.5 3.5V6H4a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 4 15h8a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 12 6h-.5V4.5A3.5 3.5 0 0 0 8 1Zm2 5H6V4.5a2 2 0 1 1 4 0Z"/></svg>
+        Everything stays on this device
+      </span>
+    </div>
+  </header>
+
+  <dl class="tally" id="tally">
+    <div><dd id="groups">–</dd><dt>Groups</dt></div>
+    <div class="crown"><dd id="admins">–</dd><dt>Admins</dt></div>
+    <div><dd id="hidden">–</dd><dt>Hidden numbers</dt></div>
+  </dl>
+
+  <main>
+    <section>
+      <button id="scan" class="btn primary block">Scan groups</button>
+      <p id="status" role="status" aria-live="polite">Open web.whatsapp.com in this tab, then scan.</p>
+      <details id="missing" hidden>
+        <summary><span id="missingCount">0</span> groups still need member data</summary>
+        <p>Open each group's Group info panel in WhatsApp, then scan again.</p>
+        <ul id="missingList"></ul>
+      </details>
+    </section>
+
+    <section>
+      <h2>Options</h2>
+      <label class="switch">Include admins with hidden numbers <input type="checkbox" id="includeHidden"></label>
+      <label class="switch">One row per person <input type="checkbox" id="onePerPerson"></label>
+    </section>
+
+    <section>
+      <h2>Export</h2>
+      <div class="exports">
+        <button id="xls" class="btn primary" disabled>Excel (.xls)</button>
+        <button id="xlsx" class="btn" disabled>.xlsx</button>
+        <button id="pdf" class="btn" disabled>PDF</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span id="scannedAt">No saved scan yet</span>
+    <button id="clear" disabled>Clear saved data</button>
+  </footer>
+
+  <script src="lib/libphonenumber-min.js"></script>
+  <script src="lib/xlsx.full.min.js"></script>
+  <script src="extract.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
