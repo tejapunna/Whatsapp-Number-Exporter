@@ -26,7 +26,7 @@ async function scanWhatsApp() {
         });
         for (const row of rows) records.push(row);
       } catch (e) {
-        console.warn(`[Whatsapp Number Exporter] skipped ${name}/${store}`, e);
+        console.warn(`[Number Exporter for WhatsApp] skipped ${name}/${store}`, e);
       }
     }
     db.close();
@@ -285,7 +285,7 @@ function exportFile(sheets, bookType, XLSX) {
   try {
     return bookType === 'xls' ? boldHeaderXls(bytes, XLSX) : boldHeaderXlsx(bytes, XLSX);
   } catch (e) {
-    console.warn('[Whatsapp Number Exporter] header left plain', e);
+    console.warn('[Number Exporter for WhatsApp] header left plain', e);
     return bytes;
   }
 }

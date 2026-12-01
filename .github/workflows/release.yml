@@ -35,4 +35,4 @@ jobs:
           **Updating:** copy the new files over your existing extension folder, then click the reload icon on the extension's card in `chrome://extensions`. Your saved scans are kept. Loading the zip from a different folder installs a separate copy without your saved scans.
           EOF
           gh release create "$GITHUB_REF_NAME" "whatsapp-number-exporter-$GITHUB_REF_NAME.zip" \
-            --title "Whatsapp Number Exporter $GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+            --title "Number Exporter for WhatsApp $GITHUB_REF_NAME" --notes-file notes.md --generate-notes

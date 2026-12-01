@@ -2,7 +2,7 @@
   <img src="icons/icon128.png" width="96" height="96" alt="">
 </p>
 
-<h1 align="center">Whatsapp Number Exporter</h1>
+<h1 align="center">Number Exporter for WhatsApp</h1>
 
 <p align="center">
   A Chrome extension that exports the phone numbers of the admins and members of every WhatsApp group you're in, to Excel or PDF.<br>
@@ -31,10 +31,12 @@
 ## Privacy
 
 - Everything runs in your browser. The extension makes no network requests of any kind.
-- It asks for four permissions: `scripting`, `activeTab`, `storage`, and access to `https://web.whatsapp.com/*` only.
+- It asks for three permissions: `scripting`, `storage`, and access to `https://web.whatsapp.com/*` only.
 - It only **reads** WhatsApp Web's IndexedDB cache. It never opens a database with a new version, so it can't create, upgrade or change WhatsApp's data.
 - It never calls WhatsApp's servers or internal code, and it doesn't click anything in the WhatsApp page. A scan creates no traffic, so WhatsApp has nothing to see.
 - Scan results are kept in the extension's local storage (`chrome.storage.local`) on your computer. **Clear saved data** deletes them, and so does removing the extension.
+
+Read the full [privacy policy](PRIVACY.md).
 
 ## Install
 
@@ -43,7 +45,7 @@ The extension isn't on the Chrome Web Store, so you load it yourself. You don't 
 1. Go to the [latest release](https://github.com/tejapunna/Whatsapp-Number-Exporter/releases/latest), download **whatsapp-number-exporter-v….zip** under **Assets**, and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and select the unzipped folder (the one with `manifest.json` in it).
-4. Optional: click the puzzle-piece icon in the toolbar and pin **Whatsapp Number Exporter**.
+4. Optional: click the puzzle-piece icon in the toolbar and pin **Number Exporter for WhatsApp**.
 
 **Updating:** copy the new release's files over your existing extension folder, then click the reload icon on the extension's card in `chrome://extensions`. Your saved scans are kept. Loading it from a different folder installs a separate copy without your saved scans.
 
@@ -174,8 +176,15 @@ lib/                    Bundled libraries and their licenses
 scripts/                Icon build script
 test/                   Unit tests, browser tests and mock data
 docs/                   README screenshots
+store/                  Chrome Web Store screenshots and promo tile
 .github/workflows/      Release workflow (builds the zip)
+PRIVACY.md              Privacy policy (linked from the store listing)
+STORE.md                Chrome Web Store listing text and dashboard answers
 ```
+
+### Publishing on the Chrome Web Store
+
+[STORE.md](STORE.md) has everything the store asks for: the listing text, category, single-purpose statement, permission justifications, privacy answers and the image files. Upload the release zip.
 
 ### Making a release
 

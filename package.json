@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-number-exporter",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Chrome extension: export WhatsApp group admin and member numbers to Excel or PDF",
   "scripts": {
     "test": "node --test test/*.test.js",

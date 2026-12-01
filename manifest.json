@@ -1,14 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "Whatsapp Number Exporter",
-  "version": "2.1.0",
-  "description": "Export the phone numbers of your WhatsApp group admins and members from your own web.whatsapp.com session to Excel or PDF. Runs fully offline.",
-  "permissions": ["scripting", "activeTab", "storage"],
+  "name": "Number Exporter for WhatsApp",
+  "short_name": "Number Exporter",
+  "version": "2.2.0",
+  "description": "Export your WhatsApp group admins' and members' numbers to Excel or PDF. Reads WhatsApp Web's local cache; nothing is uploaded.",
+  "homepage_url": "https://github.com/tejapunna/Whatsapp-Number-Exporter",
+  "minimum_chrome_version": "92",
+  "permissions": ["scripting", "storage"],
   "host_permissions": ["https://web.whatsapp.com/*"],
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Whatsapp Number Exporter",
+    "default_title": "Number Exporter for WhatsApp",
     "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
   }
 }
