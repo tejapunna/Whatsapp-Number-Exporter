@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Number Exporter for WhatsApp",
   "short_name": "Number Exporter",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Export your WhatsApp group admins' and members' numbers to Excel or PDF. Reads WhatsApp Web's local cache; nothing is uploaded.",
   "homepage_url": "https://github.com/tejapunna/Whatsapp-Number-Exporter",
   "minimum_chrome_version": "92",

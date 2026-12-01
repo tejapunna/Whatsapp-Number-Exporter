@@ -140,6 +140,66 @@ test('PDF in one-row-per-person mode adds a Groups column and shows hidden numbe
   await report.close();
 });
 
+const saveDownload = async (selector) => {
+  const [download] = await Promise.all([popup.waitForEvent('download'), popup.click(selector)]);
+  return { name: download.suggestedFilename(), text: fs.readFileSync(await download.path(), 'utf8') };
+};
+
+test('CSV, contacts file and copy', async () => {
+  await popup.uncheck('#onePerPerson');
+  await popup.uncheck('#includeHidden');
+
+  const csv = await saveDownload('#csv');
+  assert.match(csv.name, /^wa-group-numbers-\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.ok(csv.text.startsWith('﻿Group Name,Name,Number with Country Code,Country Code,Number without Country Code,In My Contacts,Role'));
+  assert.ok(csv.text.includes('Family,Meena,+918888877777,+91,8888877777,No,Member'));
+
+  const vcf = await saveDownload('#vcf');
+  assert.match(vcf.name, /\.vcf$/);
+  assert.ok(vcf.text.includes('FN:Meena\r\nN:;Meena;;;\r\nTEL;TYPE=CELL:+918888877777'));
+  assert.ok(!vcf.text.includes('Ravi Kumar'), 'saved contacts are skipped');
+  assert.equal(await text('#status'), 'Exported 4 contacts. Skipped 3 already in your contacts.');
+
+  await popup.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.copied = t; }; });
+  await popup.click('#copy');
+  const copied = await popup.evaluate(() => window.copied);
+  assert.equal(copied.split('\n').length, 7);
+  assert.ok(copied.split('\n').includes('+919876543210'));
+  assert.equal(await text('#status'), 'Copied 7 numbers, one per line.');
+});
+
+test('group and country filters narrow every export', async () => {
+  await popup.click('#groupPicker summary');
+  await popup.click('#pickNone');
+  assert.equal(await text('#groups'), '0');
+  assert.ok(await popup.locator('#xls').isDisabled(), 'nothing selected, nothing to export');
+
+  await popup.fill('#groupSearch', 'fam');
+  assert.deepEqual(await popup.locator('#groupList li:visible').allTextContents(), ['Family4']);
+  await popup.check('#groupList input[data-gid="g1@g.us"]');
+  assert.equal(await text('#groupSummary'), '1 of 3');
+  assert.equal(await text('#groups'), '1');
+
+  await popup.selectOption('#country', 'IN');
+  assert.deepEqual([await text('#admins'), await text('#members')], ['1', '1']); // Ravi Kumar, Meena
+
+  const [download] = await Promise.all([popup.waitForEvent('download'), popup.click('#xlsx')]);
+  const wb = XLSX.read(fs.readFileSync(await download.path()));
+  const all = XLSX.utils.sheet_to_json(wb.Sheets[SHEETS.all], { header: 1 }).slice(1);
+  assert.deepEqual(all.map((r) => [r[0], r[1]]), [['Family', 'Ravi Kumar'], ['Family', 'Meena']]);
+
+  const [report] = await Promise.all([ctx.waitForEvent('page'), popup.click('#pdf')]);
+  await report.waitForSelector('tr.group');
+  assert.match(await report.locator('#subtitle').textContent(), /1 selected group, India numbers only$/);
+  assert.deepEqual(await report.locator('tr.group th').allTextContents(), ['Family1 admin and 1 member']);
+  await report.close();
+
+  await popup.click('#pickAll');
+  await popup.selectOption('#country', '');
+  assert.equal(await text('#groups'), '3');
+  assert.equal(await text('#groupSummary'), 'all 3');
+});
+
 test('results persist after reopening, and Clear removes them', async () => {
   await openPopup();
   assert.equal(await text('#groups'), '3', 'saved data loads without scanning');
@@ -167,6 +227,34 @@ test('rescan merges into saved data instead of replacing it', async () => {
   await popup.waitForFunction(() => /new group/.test(document.getElementById('status').textContent));
   assert.equal(await text('#groups'), '4');
   assert.match(await text('#status'), /0 new groups added/);
+});
+
+test('rescan shows who joined and left since the last scan', async () => {
+  // Pretend that at the last scan Meena wasn't in Family yet, and "Gone" was.
+  await popup.evaluate(async () => {
+    const { scan } = await chrome.storage.local.get('scan');
+    const family = scan.groups.find((g) => g.gid === 'g1@g.us');
+    family.members = family.members.filter((m) => m.name !== 'Meena');
+    family.members.push({ id: '917777766666@c.us', name: 'Gone', phone: '917777766666', admin: false, saved: false });
+    await chrome.storage.local.set({ scan });
+  });
+  await openPopup();
+  await popup.click('#scan');
+  await popup.waitForFunction(() => /joined/.test(document.getElementById('status').textContent));
+  assert.match(await text('#status'), /1 joined and 1 left since the last scan\.$/);
+  assert.ok(await popup.locator('#changes').isVisible());
+  assert.match(await text('#changesSummary'), /^1 joined, 1 left since your scan on /);
+  assert.deepEqual(await popup.locator('#changesList li').allTextContents(), ['Meena joined Family', 'Gone left Family']);
+
+  const [download] = await Promise.all([popup.waitForEvent('download'), popup.click('#xlsx')]);
+  const rows = XLSX.utils.sheet_to_json(XLSX.read(fs.readFileSync(await download.path())).Sheets[SHEETS.changes], { header: 1 });
+  assert.deepEqual(rows.slice(1), [
+    ['Family', 'Meena', '+918888877777', 'Joined'],
+    ['Family', 'Gone', '+917777766666', 'Left'],
+  ]);
+
+  await openPopup();
+  assert.ok(await popup.locator('#changes').isVisible(), 'changes are saved with the scan');
 });
 
 test('scan from a non-WhatsApp tab shows a clear error', async () => {

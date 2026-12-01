@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const lib = require('../lib/libphonenumber-min.js');
 const XLSX = require('../lib/xlsx.full.min.js');
 const {
-  scanWhatsApp, mergeScan, flatten, buildRows, buildUnique, buildSummary, buildSheets, exportFile,
-  HEADERS, PERSON_HEADERS, SHEETS,
+  scanWhatsApp, mergeScan, diffScan, flatten, filterState, countryOf, countryOptions, buildRows, buildUnique,
+  buildSummary, buildChanges, buildSheets, exportFile, toCsv, numberList, buildVcf, HEADERS, PERSON_HEADERS, SHEETS,
 } = require('../extract.js');
 const { DATA, seedAll, boldness } = require('./fixtures.js');
 
@@ -158,12 +158,89 @@ test('groups summary: counts and cached details per group', () => {
   ]);
 });
 
+// A previous scan where Meena wasn't in Family yet and "Gone" was.
+function previousScan() {
+  const prev = structuredClone(scan);
+  const family = prev.groups.find((g) => g.name === 'Family');
+  family.members = family.members.filter((m) => m.name !== 'Meena');
+  family.members.push({ id: '917777766666@c.us', name: 'Gone', phone: '917777766666', admin: false, saved: false });
+  return prev;
+}
+
+test('diffScan finds who joined and left, only in groups present in both scans', () => {
+  const prev = previousScan();
+  prev.groups = prev.groups.filter((g) => g.name !== 'Work'); // Work is new in the fresh scan
+  prev.groups.push({ gid: 'g3@g.us', name: 'Cricket', admins: [] }); // v1 save: no member list to compare
+  prev.groups = prev.groups.filter((g, i, all) => all.findIndex((x) => x.gid === g.gid) === i);
+  const d = diffScan(prev, scan);
+  assert.equal(d.compared, 2, 'Cricket and Family');
+  assert.deepEqual(d.joined.map((m) => [m.group, m.name]), [['Family', 'Meena']]);
+  assert.deepEqual(d.left.map((m) => [m.group, m.name]), [['Family', 'Gone']]);
+  assert.deepEqual(diffScan(null, scan), { compared: 0, joined: [], left: [] }, 'first scan compares nothing');
+});
+
+test('changes rows: group, name, number, Joined or Left', () => {
+  const changes = diffScan(previousScan(), scan);
+  assert.deepEqual(buildChanges(changes, {}, lib), [
+    ['Family', 'Meena', '+918888877777', 'Joined'],
+    ['Family', 'Gone', '+917777766666', 'Left'],
+  ]);
+  assert.deepEqual(buildChanges(null, {}, lib), []);
+});
+
+test('country of a number, and the countries in a scan', () => {
+  assert.equal(countryOf('919876543210', lib), 'IN');
+  assert.equal(countryOf('447911123456', lib), 'GG', '+44 7911 is allocated to Guernsey, not the UK mainland');
+  assert.equal(countryOf('447400123456', lib), 'GB');
+  assert.equal(countryOf('99912345', lib), '', 'unparseable');
+  assert.equal(countryOf('', lib), '', 'hidden');
+  assert.deepEqual(countryOptions(scan, lib), [{ code: 'IN', count: 2 }, { code: 'GG', count: 1 }, { code: 'US', count: 1 }]);
+});
+
+test('filterState narrows groups and country, including the changes', () => {
+  const state = { ...scan, changes: diffScan(previousScan(), scan) };
+  const onlyFamily = filterState(state, { gids: new Set(['g1@g.us']) }, lib);
+  assert.deepEqual(onlyFamily.groups.map((g) => g.name), ['Family']);
+  const india = filterState(state, { country: 'IN' }, lib);
+  assert.deepEqual([...new Set(flatten(india).map((m) => m.name))].sort(), ['Meena', 'Ravi Kumar']);
+  assert.equal(india.groups.length, 3, 'groups stay; only their members are narrowed');
+  assert.deepEqual(india.changes.joined.map((m) => m.name), ['Meena']);
+  assert.deepEqual(filterState(state, { gids: new Set(['g2@g.us']) }, lib).changes.joined, [], 'changes follow the group filter');
+  assert.equal(filterState(scan, {}, lib).groups.length, 3, 'no filters keeps everything');
+  assert.equal(filterState(null, {}, lib), null);
+});
+
+test('CSV has a UTF-8 marker, the header, and quoted commas', () => {
+  const sheet = buildSheets(scan, { onePerPerson: true }, lib)[2];
+  const csv = toCsv(sheet, XLSX);
+  assert.ok(csv.startsWith('﻿Group Name,Name,Number with Country Code,'));
+  assert.ok(csv.includes('"Cricket, Family",Ravi Kumar,+919876543210,+91,9876543210,Yes,Admin'));
+  assert.equal(csv.trim().split('\n').length, sheet.rows.length + 1);
+});
+
+test('number list: every number once, with country code', () => {
+  assert.deepEqual(numberList(flatten(scan), lib), ['+14155552671', '+333', '+444', '+447911123456', '+918888877777', '+919876543210', '+99912345']);
+});
+
+test('vCard: one card per number, skipping people already in your contacts', () => {
+  const { text, count, skipped } = buildVcf(flatten(scan), lib);
+  assert.equal(count, 4); // Acme Biz, Bob, Meena, and the unnamed +333
+  assert.equal(skipped, 3); // Ravi Kumar, Alice, Lid Via Contact are saved contacts
+  const cards = text.trim().split('\r\nEND:VCARD').filter((c) => c.trim());
+  assert.equal(cards.length, 4);
+  assert.ok(text.includes('BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Bob\r\nN:;Bob;;;\r\nTEL;TYPE=CELL:+14155552671\r\nNOTE:WhatsApp groups: Work\r\nEND:VCARD'));
+  assert.ok(text.includes('FN:+333'), 'unnamed people are named by their number');
+  assert.ok(text.includes('NOTE:WhatsApp groups: Family\\, Work'), 'commas are escaped');
+  assert.ok(text.trimEnd().endsWith('NOTE:WhatsApp groups: Family\\, Work\r\nEND:VCARD'), 'unnamed numbers come last');
+  assert.ok(!text.includes('Ravi'));
+});
+
 for (const bookType of ['xls', 'xlsx']) {
-  test(`${bookType} workbook has 5 sheets, bold headers, text numbers and numeric counts`, () => {
-    const sheets = buildSheets(scan, { includeHidden: true }, lib);
+  test(`${bookType} workbook has 6 sheets, bold headers, text numbers and numeric counts`, () => {
+    const sheets = buildSheets({ ...scan, changes: diffScan(previousScan(), scan) }, { includeHidden: true }, lib);
     const buf = Buffer.from(exportFile(sheets, bookType, XLSX));
     if (bookType === 'xls') assert.equal(buf.subarray(0, 4).toString('hex'), 'd0cf11e0'); // OLE2 / BIFF8
-    for (const i of [0, 1, 2, 3, 4]) assert.deepEqual(boldness(buf, bookType, XLSX, i), { header: true, body: false }, `sheet ${i}`);
+    for (const i of [0, 1, 2, 3, 4, 5]) assert.deepEqual(boldness(buf, bookType, XLSX, i), { header: true, body: false }, `sheet ${i}`);
     const wb = XLSX.read(buf, { type: 'buffer' });
     assert.deepEqual(wb.SheetNames, Object.values(SHEETS));
     sheets.forEach(({ name, headers, rows }) => {

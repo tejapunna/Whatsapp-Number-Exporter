@@ -232,12 +232,75 @@ function buildSummary(state, lib) {
     .sort((x, y) => x[0].localeCompare(y[0]));
 }
 
+// Who joined or left each group between the saved scan and a fresh one. Only groups present in
+// both (with member data) are compared, so a first scan of a group never counts as "joined".
+function diffScan(saved, fresh) {
+  const old = new Map((saved?.groups || []).filter((g) => g.members).map((g) => [g.gid, g]));
+  const key = (m) => m.phone || m.id;
+  const joined = [];
+  const left = [];
+  let compared = 0;
+  for (const g of fresh.groups) {
+    const before = old.get(g.gid);
+    if (!before) continue;
+    compared++;
+    const was = new Set(before.members.map(key));
+    const now = new Set(g.members.map(key));
+    for (const m of g.members) if (!was.has(key(m))) joined.push({ ...m, group: g.name, gid: g.gid });
+    for (const m of before.members) if (!now.has(key(m))) left.push({ ...m, group: g.name, gid: g.gid });
+  }
+  return { compared, joined, left };
+}
+
+const CHANGE_HEADERS = ['Group Name', 'Name', 'Number with Country Code', 'Change'];
+
+function buildChanges(changes, { includeHidden = false } = {}, lib) {
+  const rows = [
+    ...(changes?.joined || []).map((m) => ({ ...m, change: 'Joined' })),
+    ...(changes?.left || []).map((m) => ({ ...m, change: 'Left' })),
+  ].filter((m) => includeHidden || m.phone);
+  return rows
+    .sort((x, y) => x.group.localeCompare(y.group) || x.change.localeCompare(y.change) || x.name.localeCompare(y.name))
+    .map((m) => [m.group, m.name, splitNumber(m.phone, lib)[0], m.change]);
+}
+
+// Region code ("IN", "GB", "US") of a number, or '' if it can't be placed in one country.
+function countryOf(phone, lib) {
+  return (phone && lib.parsePhoneNumberFromString('+' + phone)?.country) || '';
+}
+
+// Countries present in a scan, most numbers first: [{ code: 'IN', count: 12 }].
+function countryOptions(state, lib) {
+  const counts = new Map();
+  for (const phone of new Set(flatten(state).map((m) => m.phone).filter(Boolean))) {
+    const code = countryOf(phone, lib);
+    if (code) counts.set(code, (counts.get(code) || 0) + 1);
+  }
+  return [...counts].map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+}
+
+// Narrows a saved scan to some groups (a Set of gids, or null for all) and one country ('' for all).
+// Every export reads the narrowed scan, so the filters apply everywhere.
+function filterState(state, { gids = null, country = '' } = {}, lib) {
+  if (!state) return state;
+  const inCountry = (m) => !country || countryOf(m.phone, lib) === country;
+  const pick = (list) => (list || []).filter((m) => (!gids || gids.has(m.gid)) && inCountry(m));
+  return {
+    ...state,
+    groups: state.groups
+      .filter((g) => !gids || gids.has(g.gid))
+      .map((g) => ({ ...g, members: (g.members || g.admins.map((a) => ({ ...a, admin: true }))).filter(inCountry) })),
+    changes: state.changes && { ...state.changes, joined: pick(state.changes.joined), left: pick(state.changes.left) },
+  };
+}
+
 const SHEETS = {
   admins: 'Admins only',
   members: 'Members only',
   all: 'Admins and members',
   unique: 'Unique people',
   summary: 'Groups summary',
+  changes: 'Changes since last scan',
 };
 
 function buildSheets(state, opts, lib) {
@@ -248,13 +311,54 @@ function buildSheets(state, opts, lib) {
     { name: SHEETS.all, headers: [...PERSON_HEADERS, 'Role'], rows: buildRows(members, { ...opts, role: true }, lib) },
     { name: SHEETS.unique, headers: UNIQUE_HEADERS, rows: buildUnique(members, opts, lib) },
     { name: SHEETS.summary, headers: SUMMARY_HEADERS, rows: buildSummary(state, lib) },
+    { name: SHEETS.changes, headers: CHANGE_HEADERS, rows: buildChanges(state?.changes, opts, lib) },
   ];
+}
+
+// One sheet as CSV. The byte-order mark makes Excel read names in any script as UTF-8.
+function toCsv({ headers, rows }, XLSX) {
+  return '﻿' + XLSX.utils.sheet_to_csv(XLSX.utils.aoa_to_sheet([headers, ...rows]));
+}
+
+// Every number once, formatted with its country code, for pasting elsewhere.
+function numberList(members, lib) {
+  return [...new Set(members.filter((m) => m.phone).map((m) => splitNumber(m.phone, lib)[0]))].sort();
+}
+
+// vCard 3.0, one card per number, for importing into phone or Google contacts. People already in
+// your contacts are skipped so importing doesn't create duplicates.
+// ponytail: lines aren't folded at 75 octets; Google, Apple and Android importers accept long lines.
+function buildVcf(members, lib) {
+  const byPhone = new Map();
+  for (const m of members) {
+    if (!m.phone) continue;
+    const e = byPhone.get(m.phone) || { name: '', saved: false, groups: new Set() };
+    e.name = e.name || m.name;
+    e.saved = e.saved || !!m.saved;
+    e.groups.add(m.group);
+    byPhone.set(m.phone, e);
+  }
+  const esc = (s) => s.replace(/[\\,;]/g, (c) => '\\' + c).replace(/\r?\n/g, '\\n');
+  const cards = [];
+  let skipped = 0;
+  for (const [phone, e] of byPhone) {
+    if (e.saved) { skipped++; continue; }
+    const tel = splitNumber(phone, lib)[0];
+    const name = esc(e.name || tel);
+    const groups = [...e.groups].sort((a, b) => a.localeCompare(b)).join(', ');
+    cards.push({
+      sort: e.name || '￿' + tel, // unnamed numbers last
+      text: ['BEGIN:VCARD', 'VERSION:3.0', `FN:${name}`, `N:;${name};;;`, `TEL;TYPE=CELL:${tel}`, `NOTE:${esc('WhatsApp groups: ' + groups)}`, 'END:VCARD'].join('\r\n'),
+    });
+  }
+  cards.sort((a, b) => a.sort.localeCompare(b.sort));
+  return { text: cards.map((c) => c.text + '\r\n').join(''), count: cards.length, skipped };
 }
 
 const WIDTHS = {
   'Group Name': 32, Name: 24, 'Number with Country Code': 24, 'Country Code': 13, 'Number without Country Code': 26,
   'In My Contacts': 15, Role: 10, Groups: 8, 'Admin In': 9, 'Group Names': 40, Admins: 8, Members: 9,
-  'Hidden Numbers': 15, Created: 12, 'Creator Name': 24, 'Creator Number': 18, Description: 50,
+  'Hidden Numbers': 15, Created: 12, 'Creator Name': 24, 'Creator Number': 18, Description: 50, Change: 10,
 };
 
 function makeWorkbook(sheets, XLSX) {
@@ -359,7 +463,8 @@ function boldHeaderXlsx(bytes, XLSX) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    scanWhatsApp, mergeScan, flatten, buildRows, buildUnique, buildSummary, buildSheets, makeWorkbook, exportFile,
-    splitNumber, HEADERS, PERSON_HEADERS, UNIQUE_HEADERS, SUMMARY_HEADERS, SHEETS,
+    scanWhatsApp, mergeScan, diffScan, flatten, filterState, countryOf, countryOptions, buildRows, buildUnique,
+    buildSummary, buildChanges, buildSheets, makeWorkbook, exportFile, toCsv, numberList, buildVcf, splitNumber,
+    HEADERS, PERSON_HEADERS, UNIQUE_HEADERS, SUMMARY_HEADERS, CHANGE_HEADERS, SHEETS,
   };
 }

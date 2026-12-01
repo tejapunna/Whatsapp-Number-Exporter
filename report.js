@@ -23,13 +23,23 @@ const nameCell = (name) => (name ? [name] : ['Name unknown', 'unknown']);
 const roleCell = (r) => [r[6], r[6] === 'Admin' ? 'admin' : 'member'];
 const numberCells = (r) => (r[2] ? [[r[2], 'num'], [r[3], 'num'], [r[4], 'num']] : [['Hidden', 'unknown'], [''], ['']]);
 
-chrome.storage.local.get('scan').then(({ scan }) => {
+// Same filters as the popup: ?country=IN&groups=<gid>,<gid> (absent means all).
+const filters = {
+  country: params.get('country') || '',
+  gids: params.has('groups') ? new Set(params.get('groups').split(',').filter(Boolean)) : null,
+};
+
+chrome.storage.local.get('scan').then(({ scan: saved }) => {
   const today = new Date().toLocaleDateString('sv-SE');
   document.title = `wa-group-numbers-${today}`; // Chrome uses the title as the PDF file name
 
+  const scan = filterState(saved, filters, libphonenumber);
   const all = flatten(scan);
   if (!all.length) {
-    $('summary').replaceWith(el('p', 'No saved scan. Open WhatsApp Web, click the extension icon and choose Scan groups first.', 'empty'));
+    const why = saved
+      ? 'Nothing matches the filters chosen in the extension.'
+      : 'No saved scan. Open WhatsApp Web, click the extension icon and choose Scan groups first.';
+    $('summary').replaceWith(el('p', why, 'empty'));
     $('print').disabled = true;
     return;
   }
@@ -41,7 +51,11 @@ chrome.storage.local.get('scan').then(({ scan }) => {
     const admins = list.filter((r) => r[6] === 'Admin').length;
     return `${plural(admins, 'admin')} and ${plural(list.length - admins, 'member')}`;
   };
-  $('subtitle').textContent = opts.onePerPerson ? 'One row per person' : 'Listed by group';
+  const narrowed = [
+    filters.gids && `${plural(scan.groups.length, 'selected group')}`,
+    filters.country && `${new Intl.DisplayNames([navigator.language, 'en'], { type: 'region' }).of(filters.country)} numbers only`,
+  ].filter(Boolean);
+  $('subtitle').textContent = [opts.onePerPerson ? 'One row per person' : 'Listed by group', ...narrowed].join(', ');
   $('meta').append(el('div', `Generated ${fmt(Date.now())}`), el('div', `Scan saved ${fmt(scan.scannedAt)}`));
 
   const summary = $('summary');

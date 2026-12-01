@@ -28,10 +28,29 @@
     #status.error { color: var(--danger); }
     #status.ok { color: var(--ok); }
 
-    details { margin-top: 10px; border-left: 3px solid var(--seal); background: var(--seal-wash); border-radius: 0 8px 8px 0; padding: 8px 10px; }
-    summary { cursor: pointer; font-size: 12.5px; font-weight: 600; }
-    details p { font-size: 12px; color: var(--muted); margin: 6px 0; }
-    #missingList { max-height: 120px; overflow-y: auto; margin: 0; padding-left: 18px; font-size: 12.5px; }
+    .notice { margin-top: 10px; border-left: 3px solid var(--seal); background: var(--seal-wash); border-radius: 0 8px 8px 0; padding: 8px 10px; }
+    .notice summary { cursor: pointer; font-size: 12.5px; font-weight: 600; }
+    .notice p { font-size: 12px; color: var(--muted); margin: 6px 0; }
+    .notice ul { max-height: 120px; overflow-y: auto; margin: 0; padding-left: 18px; font-size: 12.5px; }
+    #changesList { list-style: none; padding-left: 0; }
+    #changesList .joined::before { content: "+ "; color: var(--ok); font-weight: 700; }
+    #changesList .left::before { content: "− "; color: var(--danger); font-weight: 700; }
+
+    .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: start; }
+    .picker[open] { grid-column: 1 / -1; }
+    .picker summary, .filters select { display: block; width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--text); font: inherit; cursor: pointer; }
+    .picker summary { list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .picker summary::-webkit-details-marker { display: none; }
+    .picker summary::after { content: "▾"; float: right; color: var(--muted); }
+    .picker[open] summary { border-radius: 8px 8px 0 0; }
+    .picker-body { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; padding: 8px; }
+    .picker-body input[type=search] { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--text); font: inherit; }
+    .pick-actions { display: flex; gap: 12px; margin: 6px 0 4px; }
+    .pick-actions button { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--primary); cursor: pointer; text-decoration: underline; }
+    #groupList { list-style: none; margin: 0; padding: 0; max-height: 150px; overflow-y: auto; }
+    #groupList label { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+    #groupList .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #groupList .count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
     .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; cursor: pointer; font-size: 13px; }
     .switch + .switch { border-top: 1px solid var(--line); }
@@ -41,6 +60,7 @@
     .switch input:checked::after { transform: translateX(14px); }
 
     .exports { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; }
+    .exports + .exports { margin-top: 6px; }
     .hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 
     footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
@@ -72,11 +92,34 @@
     <section>
       <button id="scan" class="btn primary block">Scan groups</button>
       <p id="status" role="status" aria-live="polite">Open web.whatsapp.com in this tab, then scan.</p>
-      <details id="missing" hidden>
+      <details id="missing" class="notice" hidden>
         <summary><span id="missingCount">0</span> groups still need member data</summary>
         <p>Open each group's Group info panel in WhatsApp, then scan again.</p>
         <ul id="missingList"></ul>
       </details>
+      <details id="changes" class="notice" hidden>
+        <summary id="changesSummary"></summary>
+        <p>Compared with your previous scan, for groups in both scans. Based on what WhatsApp had cached each time.</p>
+        <ul id="changesList"></ul>
+      </details>
+    </section>
+
+    <section id="filters" hidden>
+      <h2>Filters</h2>
+      <div class="filters">
+        <details class="picker" id="groupPicker">
+          <summary>Groups: <span id="groupSummary">all</span></summary>
+          <div class="picker-body">
+            <input type="search" id="groupSearch" placeholder="Search groups" aria-label="Search groups">
+            <div class="pick-actions">
+              <button type="button" id="pickAll">Select all</button>
+              <button type="button" id="pickNone">Clear</button>
+            </div>
+            <ul id="groupList"></ul>
+          </div>
+        </details>
+        <select id="country" aria-label="Country"><option value="">All countries</option></select>
+      </div>
     </section>
 
     <section>
@@ -92,7 +135,12 @@
         <button id="xlsx" class="btn" disabled>.xlsx</button>
         <button id="pdf" class="btn" disabled>PDF</button>
       </div>
-      <p class="hint">Excel files have five sheets: admins only, members only, both together, unique people, and a summary of each group.</p>
+      <div class="exports">
+        <button id="csv" class="btn" disabled>CSV</button>
+        <button id="vcf" class="btn" disabled title="People already in your contacts are skipped">Contacts</button>
+        <button id="copy" class="btn" disabled>Copy</button>
+      </div>
+      <p class="hint">Excel files have six sheets, including unique people, a group summary and changes since the last scan. Contacts (.vcf) skips people already in your contacts. Copy puts every number on the clipboard.</p>
     </section>
   </main>
 
