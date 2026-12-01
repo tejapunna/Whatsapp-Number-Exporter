@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Whatsapp Admin Exporter</title>
+  <title>Whatsapp Number Exporter</title>
   <link rel="stylesheet" href="theme.css">
   <style>
     body { width: 360px; margin: 0; }
@@ -12,10 +12,10 @@
     .local { display: flex; align-items: center; gap: 5px; margin-top: 1px; font-size: 12px; color: #cfe0e2; }
     .local svg { width: 12px; height: 12px; }
 
-    .tally { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); background: var(--surface); }
-    .tally div { padding: 14px 16px 12px; }
+    .tally { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); background: var(--surface); }
+    .tally div { padding: 14px 12px 12px; }
     .tally div + div { border-left: 1px solid var(--line); }
-    .tally dd { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .tally dd { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
     .tally dt { font-size: 12px; color: var(--muted); margin-top: 3px; }
     .tally .crown dd { color: var(--seal-text); }
     .tally.empty dd { color: var(--track); }
@@ -41,6 +41,7 @@
     .switch input:checked::after { transform: translateX(14px); }
 
     .exports { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; }
+    .hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 
     footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
     #clear { background: none; border: 0; padding: 4px 0; font: inherit; color: var(--danger); cursor: pointer; }
@@ -52,7 +53,7 @@
   <header>
     <img src="icons/icon48.png" alt="">
     <div>
-      <h1>Whatsapp Admin Exporter</h1>
+      <h1>Whatsapp Number Exporter</h1>
       <span class="local" title="Nothing is uploaded. Scans read WhatsApp's cache in this browser.">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1a3.5 3.5 0 0 0-3.5 3.5V6H4a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 4 15h8a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 12 6h-.5V4.5A3.5 3.5 0 0 0 8 1Zm2 5H6V4.5a2 2 0 1 1 4 0Z"/></svg>
         Everything stays on this device
@@ -63,6 +64,7 @@
   <dl class="tally" id="tally">
     <div><dd id="groups">–</dd><dt>Groups</dt></div>
     <div class="crown"><dd id="admins">–</dd><dt>Admins</dt></div>
+    <div><dd id="members">–</dd><dt>Members</dt></div>
     <div><dd id="hidden">–</dd><dt>Hidden numbers</dt></div>
   </dl>
 
@@ -79,7 +81,7 @@
 
     <section>
       <h2>Options</h2>
-      <label class="switch">Include admins with hidden numbers <input type="checkbox" id="includeHidden"></label>
+      <label class="switch">Include people with hidden numbers <input type="checkbox" id="includeHidden"></label>
       <label class="switch">One row per person <input type="checkbox" id="onePerPerson"></label>
     </section>
 
@@ -90,6 +92,7 @@
         <button id="xlsx" class="btn" disabled>.xlsx</button>
         <button id="pdf" class="btn" disabled>PDF</button>
       </div>
+      <p class="hint">Excel files have three sheets: admins only, members only, and both together.</p>
     </section>
   </main>
 

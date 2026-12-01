@@ -7,18 +7,22 @@ const MIME = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 function status(msg, kind = '') {
   $('status').textContent = msg;
   $('status').className = kind;
 }
 
 function render() {
-  const admins = flatten(state);
+  const people = flatten(state);
+  const admins = people.filter((p) => p.admin).length;
   $('tally').classList.toggle('empty', !state);
   $('groups').textContent = state ? state.groups.length : '–';
-  $('admins').textContent = state ? admins.length : '–';
-  $('hidden').textContent = state ? admins.filter((a) => !a.phone).length : '–';
-  for (const id of ['xls', 'xlsx', 'pdf']) $(id).disabled = admins.length === 0;
+  $('admins').textContent = state ? admins : '–';
+  $('members').textContent = state ? people.length - admins : '–';
+  $('hidden').textContent = state ? people.filter((p) => !p.phone).length : '–';
+  for (const id of ['xls', 'xlsx', 'pdf']) $(id).disabled = people.length === 0;
   $('clear').disabled = !state;
   $('scannedAt').textContent = state
     ? `Saved ${new Date(state.scannedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
@@ -64,16 +68,16 @@ function currentOptions() {
 }
 
 function download(bookType) {
-  const rows = buildRows(flatten(state), currentOptions(), libphonenumber);
-  if (!rows.length) return status('Nothing to export with these options. Try including hidden numbers.', 'error');
-  const url = URL.createObjectURL(new Blob([exportFile(rows, bookType, XLSX)], { type: MIME[bookType] }));
+  const sheets = buildSheets(flatten(state), currentOptions(), libphonenumber);
+  if (!sheets[2].rows.length) return status('Nothing to export with these options. Try including hidden numbers.', 'error');
+  const url = URL.createObjectURL(new Blob([exportFile(sheets, bookType, XLSX)], { type: MIME[bookType] }));
   const a = Object.assign(document.createElement('a'), {
     href: url,
-    download: `wa-group-admins-${new Date().toLocaleDateString('sv-SE')}.${bookType}`, // local YYYY-MM-DD
+    download: `wa-group-numbers-${new Date().toLocaleDateString('sv-SE')}.${bookType}`, // local YYYY-MM-DD
   });
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  status(`Exported ${rows.length} row${rows.length === 1 ? '' : 's'}.`, 'ok');
+  status(`Exported ${plural(sheets[0].rows.length, 'admin')} and ${plural(sheets[1].rows.length, 'member')}.`, 'ok');
 }
 
 $('xls').addEventListener('click', () => download('xls'));

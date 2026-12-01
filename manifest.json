@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Whatsapp Admin Exporter",
-  "version": "1.1.0",
-  "description": "Export the admins of your WhatsApp groups from your own web.whatsapp.com session to Excel or PDF. Runs fully offline.",
+  "name": "Whatsapp Number Exporter",
+  "version": "2.0.0",
+  "description": "Export the phone numbers of your WhatsApp group admins and members from your own web.whatsapp.com session to Excel or PDF. Runs fully offline.",
   "permissions": ["scripting", "activeTab", "storage"],
   "host_permissions": ["https://web.whatsapp.com/*"],
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Whatsapp Admin Exporter",
+    "default_title": "Whatsapp Number Exporter",
     "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
   }
 }

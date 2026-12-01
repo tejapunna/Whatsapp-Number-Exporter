@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Group admins</title>
+  <title>Group numbers</title>
   <link rel="stylesheet" href="theme.css">
   <style>
     html { background: #e6ebec; }
@@ -28,6 +28,8 @@
     tr.group th span { font-weight: 400; color: var(--muted); margin-left: 6px; }
     tbody:first-of-type tr.group th { padding-top: 6px; }
     .unknown { color: var(--muted); font-style: italic; }
+    td.admin { font-weight: 600; color: var(--seal-text); }
+    td.member { color: var(--muted); }
     .note { margin-top: 22px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 10.5px; color: var(--muted); }
     .empty { padding: 40px 0; font-size: 15px; }
 
@@ -49,12 +51,12 @@
   <article class="sheet">
     <div class="head">
       <img src="icons/icon128.png" alt="">
-      <h1>Group admins <small id="subtitle"></small></h1>
+      <h1>Group members <small id="subtitle"></small></h1>
       <div class="meta" id="meta"></div>
     </div>
     <p class="summary" id="summary"></p>
     <table id="table"></table>
-    <p class="note">Exported with Whatsapp Admin Exporter from the WhatsApp Web cache in this browser. Not affiliated with WhatsApp or Meta. These are personal details: store and share them only with consent, as required by the DPDP Act, GDPR and similar laws.</p>
+    <p class="note">Exported with Whatsapp Number Exporter from the WhatsApp Web cache in this browser. Not affiliated with WhatsApp or Meta. These are personal details: store and share them only with consent, as required by the DPDP Act, GDPR and similar laws.</p>
   </article>
   <script src="lib/libphonenumber-min.js"></script>
   <script src="extract.js"></script>

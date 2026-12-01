@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const { chromium } = require('playwright');
 const XLSX = require('../lib/xlsx.full.min.js');
 const { DATA, seedAll, boldness } = require('./fixtures.js');
+const { SHEETS } = require('../extract.js');
 
 const EXT = path.resolve(__dirname, '..');
 let ctx, wa, popup;
@@ -60,7 +61,8 @@ test('scan shows stats and groups without member data', async () => {
   await popup.click('#scan');
   await popup.waitForFunction(() => document.getElementById('groups').textContent === '3');
   assert.equal(await text('#admins'), '7');
-  assert.equal(await text('#hidden'), '1');
+  assert.equal(await text('#members'), '5');
+  assert.equal(await text('#hidden'), '2');
   assert.equal(await text('#missingCount'), '2');
   const missing = await popup.locator('#missingList li').allTextContents();
   assert.deepEqual(missing, ['Neighbours', '<img src=x onerror="window.pwned=1">']);
@@ -68,18 +70,23 @@ test('scan shows stats and groups without member data', async () => {
   assert.equal(await popup.evaluate(() => window.pwned), undefined);
 });
 
-test('xls download has the expected rows as text cells', async () => {
+test('xls download has three sheets of text cells with bold headers', async () => {
   await popup.check('#includeHidden');
   const [download] = await Promise.all([popup.waitForEvent('download'), popup.click('#xls')]);
-  assert.match(download.suggestedFilename(), /^wa-group-admins-\d{4}-\d{2}-\d{2}\.xls$/);
+  assert.match(download.suggestedFilename(), /^wa-group-numbers-\d{4}-\d{2}-\d{2}\.xls$/);
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wa-e2e-')), download.suggestedFilename());
   await download.saveAs(file);
-  const ws = XLSX.read(fs.readFileSync(file)).Sheets['Group Admins'];
-  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-  assert.equal(rows.length, 8); // header + 7 admins incl. hidden
-  assert.ok(rows.some((r) => r.join('|') === 'Family|Ravi Kumar|+919876543210|+91|9876543210'));
-  assert.equal(ws.C2.t, 's');
-  assert.deepEqual(boldness(fs.readFileSync(file), 'xls', XLSX), { header: true, body: false });
+  const wb = XLSX.read(fs.readFileSync(file));
+  assert.deepEqual(wb.SheetNames, [SHEETS.admins, SHEETS.members, SHEETS.all]);
+  const aoa = (name) => XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+  assert.equal(aoa(SHEETS.admins).length, 8); // header + 7 admins incl. hidden
+  assert.equal(aoa(SHEETS.members).length, 6); // header + 5 members incl. hidden
+  assert.equal(aoa(SHEETS.all).length, 13);
+  assert.ok(aoa(SHEETS.admins).some((r) => r.join('|') === 'Family|Ravi Kumar|+919876543210|+91|9876543210'));
+  assert.ok(aoa(SHEETS.members).some((r) => r.join('|') === 'Family|Meena|+918888877777|+91|8888877777'));
+  assert.ok(aoa(SHEETS.all).some((r) => r.join('|') === 'Family|Meena|+918888877777|+91|8888877777|Member'));
+  assert.equal(wb.Sheets[SHEETS.members].C2.t, 's');
+  for (const i of [0, 1, 2]) assert.deepEqual(boldness(fs.readFileSync(file), 'xls', XLSX, i), { header: true, body: false });
 });
 
 test('one row per person and xlsx download', async () => {
@@ -87,25 +94,29 @@ test('one row per person and xlsx download', async () => {
   await popup.check('#onePerPerson');
   const [download] = await Promise.all([popup.waitForEvent('download'), popup.click('#xlsx')]);
   assert.match(download.suggestedFilename(), /\.xlsx$/);
-  const rows = XLSX.utils.sheet_to_json(XLSX.read(fs.readFileSync(await download.path())).Sheets['Group Admins'], {
-    header: 1,
-  });
-  assert.equal(rows.filter((r) => r[1] === 'Ravi Kumar').length, 1);
-  assert.equal(await text('#status'), `Exported ${rows.length - 1} rows.`);
+  const wb = XLSX.read(fs.readFileSync(await download.path()));
+  const aoa = (name) => XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1 });
+  assert.equal(aoa(SHEETS.admins).filter((r) => r[1] === 'Ravi Kumar').length, 1);
+  assert.equal(await text('#status'), `Exported ${aoa(SHEETS.admins).length - 1} admins and ${aoa(SHEETS.members).length - 1} members.`);
 });
 
-test('PDF opens a printable A4 report listed by group', async () => {
+test('PDF opens a printable A4 report of admins and members, listed by group', async () => {
   await popup.uncheck('#onePerPerson');
   const [report] = await Promise.all([ctx.waitForEvent('page'), popup.click('#pdf')]);
   await report.waitForSelector('tr.group');
-  assert.match(await report.title(), /^wa-group-admins-\d{4}-\d{2}-\d{2}$/, 'title becomes the PDF file name');
-  assert.deepEqual(await report.locator('tr.group th').allTextContents(), ['Cricket1 admin', 'Family2 admins', 'Work3 admins']);
+  assert.match(await report.title(), /^wa-group-numbers-\d{4}-\d{2}-\d{2}$/, 'title becomes the PDF file name');
+  assert.deepEqual(await report.locator('tr.group th').allTextContents(), [
+    'Cricket1 admin and 1 member',
+    'Family2 admins and 2 members',
+    'Work3 admins and 1 member',
+  ]);
   assert.equal(
     await report.locator('#summary').textContent(),
-    '6 admins across 3 groups. 1 admin with a hidden number is not included.'
+    '6 admins and 4 members across 3 groups. 2 people with a hidden number are not included.'
   );
   const rows = await report.locator('tbody tr').allTextContents();
-  assert.ok(rows.some((r) => r === 'Ravi Kumar+919876543210+919876543210'));
+  assert.ok(rows.some((r) => r === 'Ravi KumarAdmin+919876543210+919876543210'));
+  assert.ok(rows.some((r) => r === 'MeenaMember+918888877777+918888877777'));
   await report.waitForFunction(() => window.printCalls === 1);
   const pdf = await report.pdf({ preferCSSPageSize: true, printBackground: true });
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');

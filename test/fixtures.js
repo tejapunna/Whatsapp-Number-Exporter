@@ -8,6 +8,7 @@ const DATA = {
       { id: '111@lid', phoneNumber: '14155552671@c.us', notify: 'Bob' }, // lid -> phone
       { id: '222@lid', pushname: 'Hidden Hannah' }, // no phone mapping
       { id: '444@c.us', lid: '555@lid', name: 'Lid Via Contact' }, // reverse mapping
+      { id: '918888877777@c.us', pushname: 'Meena' }, // plain member, not an admin
     ],
     'group-metadata': [
       { id: 'g1@g.us', subject: 'Family' },
@@ -23,7 +24,7 @@ const DATA = {
         groupId: 'g1@g.us',
         admins: ['919876543210@c.us', { _serialized: '447911123456@c.us' }],
         superAdmins: ['919876543210@c.us'], // duplicate of an admin
-        participants: ['919876543210@c.us', '447911123456@c.us', '333@c.us'],
+        participants: ['919876543210@c.us', '447911123456@c.us', '333@c.us', '918888877777@c.us'],
       },
       {
         gid: { user: 'g2', server: 'g.us' },
@@ -41,6 +42,7 @@ const DATA = {
           { id: '919876543210@c.us', admin: 'admin' },
           { id: { user: '919876543210', server: 's.whatsapp.net' }, isAdmin: true }, // same person, other server
           { id: '447911123456@c.us', admin: null },
+          { id: '666@lid' }, // member with a hidden number
         ],
       },
     ],
@@ -69,25 +71,27 @@ async function seedAll(data) {
   }
 }
 
-// Follows cell -> XF -> FONT to report whether A1 (header) and A2 (body) are bold.
-function boldness(bytes, bookType, XLSX) {
+// Follows cell -> XF -> FONT to report whether A1 (header) and A2 (body) of a sheet are bold.
+function boldness(bytes, bookType, XLSX, sheet = 0) {
   const file = XLSX.CFB.read(Buffer.from(bytes), { type: 'buffer' });
   if (bookType === 'xlsx') {
     const get = (p) => Buffer.from(XLSX.CFB.find(file, p).content).toString();
     const styles = get('/xl/styles.xml');
-    const sheet = get('/xl/worksheets/sheet1.xml');
+    const xml = get(`/xl/worksheets/sheet${sheet + 1}.xml`);
     const fonts = styles.match(/<fonts[^>]*>(.*?)<\/fonts>/)[1].match(/<font>.*?<\/font>/g);
     const xfs = styles.match(/<cellXfs[^>]*>(.*?)<\/cellXfs>/)[1].match(/<xf [^>]*\/>/g);
-    const bold = (ref) => fonts[+xfs[+sheet.match(new RegExp(`<c r="${ref}" s="(\\d+)"`))[1]].match(/fontId="(\d+)"/)[1]].includes('<b/>');
+    const bold = (ref) => fonts[+xfs[+xml.match(new RegExp(`<c r="${ref}" s="(\\d+)"`))[1]].match(/fontId="(\d+)"/)[1]].includes('<b/>');
     return { header: bold('A1'), body: bold('A2') };
   }
   const wb = Buffer.from(XLSX.CFB.find(file, 'Workbook').content);
   const fonts = [], xfs = [], labels = [];
+  let bof = -1; // BOF 0x809 starts each substream: the workbook globals first, then one per sheet
   for (let o = 0; o < wb.length; o += 4 + wb.readUInt16LE(o + 2)) {
     const t = wb.readUInt16LE(o);
+    if (t === 0x809) bof++;
     if (t === 0x31) fonts.push(wb.readUInt16LE(o + 4 + 6)); // bls weight
     if (t === 0xe0) xfs.push(wb.readUInt16LE(o + 4)); // ifnt
-    if (t === 0x204) labels.push({ row: wb.readUInt16LE(o + 4), col: wb.readUInt16LE(o + 6), xf: wb.readUInt16LE(o + 8) });
+    if (t === 0x204 && bof === sheet + 1) labels.push({ row: wb.readUInt16LE(o + 4), col: wb.readUInt16LE(o + 6), xf: wb.readUInt16LE(o + 8) });
   }
   const bold = (row) => {
     const ifnt = xfs[labels.find((l) => l.row === row && l.col === 0).xf];
