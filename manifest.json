@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Whatsapp Number Exporter",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Export the phone numbers of your WhatsApp group admins and members from your own web.whatsapp.com session to Excel or PDF. Runs fully offline.",
   "permissions": ["scripting", "activeTab", "storage"],
   "host_permissions": ["https://web.whatsapp.com/*"],

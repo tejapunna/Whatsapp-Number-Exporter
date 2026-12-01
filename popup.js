@@ -68,7 +68,7 @@ function currentOptions() {
 }
 
 function download(bookType) {
-  const sheets = buildSheets(flatten(state), currentOptions(), libphonenumber);
+  const sheets = buildSheets(state, currentOptions(), libphonenumber);
   if (!sheets[2].rows.length) return status('Nothing to export with these options. Try including hidden numbers.', 'error');
   const url = URL.createObjectURL(new Blob([exportFile(sheets, bookType, XLSX)], { type: MIME[bookType] }));
   const a = Object.assign(document.createElement('a'), {

@@ -20,7 +20,7 @@ function row(cells) {
 }
 
 const nameCell = (name) => (name ? [name] : ['Name unknown', 'unknown']);
-const roleCell = (r) => [r[5], r[5] === 'Admin' ? 'admin' : 'member'];
+const roleCell = (r) => [r[6], r[6] === 'Admin' ? 'admin' : 'member'];
 const numberCells = (r) => (r[2] ? [[r[2], 'num'], [r[3], 'num'], [r[4], 'num']] : [['Hidden', 'unknown'], [''], ['']]);
 
 chrome.storage.local.get('scan').then(({ scan }) => {
@@ -38,7 +38,7 @@ chrome.storage.local.get('scan').then(({ scan }) => {
   const groups = new Set(scan.groups.map((g) => g.gid)).size;
   const hidden = all.filter((a) => !a.phone).length;
   const tally = (list) => {
-    const admins = list.filter((r) => r[5] === 'Admin').length;
+    const admins = list.filter((r) => r[6] === 'Admin').length;
     return `${plural(admins, 'admin')} and ${plural(list.length - admins, 'member')}`;
   };
   $('subtitle').textContent = opts.onePerPerson ? 'One row per person' : 'Listed by group';

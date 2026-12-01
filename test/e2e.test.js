@@ -70,23 +70,28 @@ test('scan shows stats and groups without member data', async () => {
   assert.equal(await popup.evaluate(() => window.pwned), undefined);
 });
 
-test('xls download has three sheets of text cells with bold headers', async () => {
+test('xls download has five sheets of text cells with bold headers', async () => {
   await popup.check('#includeHidden');
   const [download] = await Promise.all([popup.waitForEvent('download'), popup.click('#xls')]);
   assert.match(download.suggestedFilename(), /^wa-group-numbers-\d{4}-\d{2}-\d{2}\.xls$/);
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wa-e2e-')), download.suggestedFilename());
   await download.saveAs(file);
   const wb = XLSX.read(fs.readFileSync(file));
-  assert.deepEqual(wb.SheetNames, [SHEETS.admins, SHEETS.members, SHEETS.all]);
+  assert.deepEqual(wb.SheetNames, Object.values(SHEETS));
   const aoa = (name) => XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
   assert.equal(aoa(SHEETS.admins).length, 8); // header + 7 admins incl. hidden
   assert.equal(aoa(SHEETS.members).length, 6); // header + 5 members incl. hidden
   assert.equal(aoa(SHEETS.all).length, 13);
-  assert.ok(aoa(SHEETS.admins).some((r) => r.join('|') === 'Family|Ravi Kumar|+919876543210|+91|9876543210'));
-  assert.ok(aoa(SHEETS.members).some((r) => r.join('|') === 'Family|Meena|+918888877777|+91|8888877777'));
-  assert.ok(aoa(SHEETS.all).some((r) => r.join('|') === 'Family|Meena|+918888877777|+91|8888877777|Member'));
+  assert.equal(aoa(SHEETS.unique).length, 10); // header + 9 different people
+  assert.ok(aoa(SHEETS.admins).some((r) => r.join('|') === 'Family|Ravi Kumar|+919876543210|+91|9876543210|Yes'));
+  assert.ok(aoa(SHEETS.members).some((r) => r.join('|') === 'Family|Meena|+918888877777|+91|8888877777|No'));
+  assert.ok(aoa(SHEETS.all).some((r) => r.join('|') === 'Family|Meena|+918888877777|+91|8888877777|No|Member'));
+  assert.ok(aoa(SHEETS.unique).some((r) => r.join('|') === 'Ravi Kumar|+919876543210|+91|9876543210|Yes|2|2|Cricket, Family'));
+  const family = aoa(SHEETS.summary).find((r) => r[0] === 'Family');
+  assert.deepEqual([family[1], family[2], family[3], family[5], family[7]], [2, 2, 0, 'Ravi Kumar', 'Family chat']);
   assert.equal(wb.Sheets[SHEETS.members].C2.t, 's');
-  for (const i of [0, 1, 2]) assert.deepEqual(boldness(fs.readFileSync(file), 'xls', XLSX, i), { header: true, body: false });
+  assert.equal(wb.Sheets[SHEETS.summary].B2.t, 'n', 'counts are numbers');
+  for (const i of [0, 1, 2, 3, 4]) assert.deepEqual(boldness(fs.readFileSync(file), 'xls', XLSX, i), { header: true, body: false });
 });
 
 test('one row per person and xlsx download', async () => {

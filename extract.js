@@ -55,6 +55,7 @@ async function scanWhatsApp() {
   const lidToPhone = new Map(); // "x@lid" -> "91987@c.us"
   const groupNames = new Map();
   const groupMembers = new Map(); // group id -> Map(person id -> is admin)
+  const groupInfo = new Map(); // group id -> { created, desc, owner }
 
   for (const r of records) {
     if (!r || typeof r !== 'object') continue;
@@ -62,6 +63,13 @@ async function scanWhatsApp() {
     if (gid) {
       const title = [r.subject, r.name, r.formattedTitle].find((t) => typeof t === 'string' && t.trim());
       if (title && !groupNames.has(gid)) groupNames.set(gid, title.trim());
+      const info = groupInfo.get(gid) || {};
+      // creation is Unix seconds in current builds; accept milliseconds too.
+      if (typeof r.creation === 'number' && r.creation > 0 && !info.created) info.created = r.creation < 1e12 ? r.creation * 1000 : r.creation;
+      if (typeof r.desc === 'string' && r.desc.trim() && !info.desc) info.desc = r.desc.trim();
+      const owner = norm(r.owner);
+      if (owner && !isGroup(owner) && !info.owner) info.owner = owner;
+      groupInfo.set(gid, info);
       if (['admins', 'superAdmins', 'participants'].some((k) => Array.isArray(r[k]))) {
         const members = groupMembers.get(gid) || new Map();
         const add = (x, admin) => {
@@ -81,22 +89,41 @@ async function scanWhatsApp() {
     if (!isLid(id) && r.lid) lidToPhone.set(norm(r.lid), id);
   }
 
+  const person = (id) => {
+    const phone = digits(isLid(id) ? lidToPhone.get(id) || '' : id);
+    const recs = [id, lidToPhone.get(id), phone && `${phone}@c.us`].flatMap((k) => (k && contacts.get(k)) || []);
+    let name = '';
+    for (const k of ['name', 'pushname', 'notify', 'verifiedName']) {
+      const hit = recs.find((c) => typeof c[k] === 'string' && c[k].trim());
+      if (hit) { name = hit[k].trim(); break; }
+    }
+    // `name` is only ever the name you saved in your phone's address book.
+    const saved = recs.some((c) => c.isMyContact === true || c.isAddressBookContact === true || c.isAddressBookContact === 1 || (typeof c.name === 'string' && !!c.name.trim()));
+    return { id, name, phone, saved };
+  };
+
   const groups = [];
   for (const [gid, ids] of groupMembers) {
     const byPerson = new Map();
     for (const [id, admin] of ids) {
-      const phone = digits(isLid(id) ? lidToPhone.get(id) || '' : id);
-      const dup = byPerson.get(phone || id); // same person listed twice (lid + c.us, or two servers)
-      if (dup) { dup.admin ||= admin; continue; }
-      const recs = [id, lidToPhone.get(id), phone && `${phone}@c.us`].flatMap((k) => (k && contacts.get(k)) || []);
-      let name = '';
-      for (const k of ['name', 'pushname', 'notify', 'verifiedName']) {
-        const hit = recs.find((c) => typeof c[k] === 'string' && c[k].trim());
-        if (hit) { name = hit[k].trim(); break; }
+      const p = person(id);
+      const dup = byPerson.get(p.phone || id); // same person listed twice (lid + c.us, or two servers)
+      if (dup) {
+        dup.admin ||= admin;
+        dup.saved ||= p.saved;
+        continue;
       }
-      byPerson.set(phone || id, { id, name, phone, admin });
+      byPerson.set(p.phone || id, { ...p, admin });
     }
-    groups.push({ gid, name: groupNames.get(gid) || gid, members: [...byPerson.values()] });
+    const { created, desc, owner } = groupInfo.get(gid) || {};
+    groups.push({
+      gid,
+      name: groupNames.get(gid) || gid,
+      created: created || null,
+      desc: desc || '',
+      owner: owner ? person(owner) : null,
+      members: [...byPerson.values()],
+    });
   }
   // Groups WhatsApp knows by name but hasn't cached members for: open their Group info panel.
   const missing = [...groupNames].filter(([gid]) => !groupMembers.has(gid)).map(([gid, name]) => ({ gid, name }));
@@ -120,6 +147,9 @@ function flatten(state) {
 }
 
 const HEADERS = ['Group Name', 'Name', 'Number with Country Code', 'Country Code', 'Number without Country Code'];
+const PERSON_HEADERS = [...HEADERS, 'In My Contacts'];
+const UNIQUE_HEADERS = ['Name', 'Number with Country Code', 'Country Code', 'Number without Country Code', 'In My Contacts', 'Groups', 'Admin In', 'Group Names'];
+const SUMMARY_HEADERS = ['Group Name', 'Admins', 'Members', 'Hidden Numbers', 'Created', 'Creator Name', 'Creator Number', 'Description'];
 
 function splitNumber(phone, lib) {
   if (!phone) return ['', '', ''];
@@ -127,8 +157,12 @@ function splitNumber(phone, lib) {
   return p ? [p.number, '+' + p.countryCallingCode, p.nationalNumber] : ['+' + phone, '', ''];
 }
 
-// role: append an Admin/Member column and list admins first in each group. When rows are merged
-// per person, Role is "Admin" if they're an admin in at least one of the listed groups.
+// Scans from before 2.1 don't record it, so leave the cell empty rather than guess "No".
+const yesNo = (saved) => (saved === undefined ? '' : saved ? 'Yes' : 'No');
+
+// Columns: the 5 HEADERS, In My Contacts, then Role when `role` is set (admins listed first in
+// each group). When rows are merged per person, Role is "Admin" if they're an admin in at least
+// one of the listed groups.
 function buildRows(members, { includeHidden = false, onePerPerson = false, role = false } = {}, lib) {
   let people = includeHidden ? members : members.filter((a) => a.phone);
   if (onePerPerson) {
@@ -141,6 +175,7 @@ function buildRows(members, { includeHidden = false, onePerPerson = false, role 
         if (!e.groups.includes(a.group)) e.groups.push(a.group);
         e.name = e.name || a.name;
         e.admin = e.admin || a.admin;
+        if (a.saved !== undefined) e.saved = e.saved || a.saved;
       }
     }
     people = [...byPerson.values()].map((a) => ({ ...a, group: a.groups.sort((x, y) => x.localeCompare(y)).join(', ') }));
@@ -148,20 +183,79 @@ function buildRows(members, { includeHidden = false, onePerPerson = false, role 
   const rank = (a) => (role && !a.admin ? 1 : 0);
   return [...people]
     .sort((x, y) => x.group.localeCompare(y.group) || rank(x) - rank(y) || x.name.localeCompare(y.name))
-    .map((a) => [a.group, a.name, ...splitNumber(a.phone, lib), ...(role ? [a.admin ? 'Admin' : 'Member'] : [])]);
+    .map((a) => [a.group, a.name, ...splitNumber(a.phone, lib), yesNo(a.saved), ...(role ? [a.admin ? 'Admin' : 'Member'] : [])]);
 }
 
-const SHEETS = { admins: 'Admins only', members: 'Members only', all: 'Admins and members' };
+// Everyone once, with how many of your groups they're in. People in the most groups come first.
+function buildUnique(members, { includeHidden = false } = {}, lib) {
+  const byPerson = new Map();
+  for (const m of includeHidden ? members : members.filter((a) => a.phone)) {
+    const key = m.phone || m.id;
+    const e = byPerson.get(key) || { ...m, groups: new Set(), adminIn: 0 };
+    e.name = e.name || m.name;
+    if (m.saved !== undefined) e.saved = e.saved || m.saved;
+    if (!e.groups.has(m.group)) {
+      e.groups.add(m.group);
+      if (m.admin) e.adminIn++;
+    }
+    byPerson.set(key, e);
+  }
+  return [...byPerson.values()]
+    .sort((x, y) => y.groups.size - x.groups.size || !x.name - !y.name || x.name.localeCompare(y.name))
+    .map((e) => [
+      e.name,
+      ...splitNumber(e.phone, lib),
+      yesNo(e.saved),
+      e.groups.size,
+      e.adminIn,
+      [...e.groups].sort((a, b) => a.localeCompare(b)).join(', '),
+    ]);
+}
 
-function buildSheets(members, opts, lib) {
+// One row per scanned group: counts, plus the details WhatsApp cached for it (may be blank).
+function buildSummary(state, lib) {
+  return (state?.groups || [])
+    .map((g) => {
+      const members = g.members || g.admins.map((a) => ({ ...a, admin: true }));
+      const admins = members.filter((m) => m.admin).length;
+      return [
+        g.name,
+        admins,
+        members.length - admins,
+        members.filter((m) => !m.phone).length,
+        g.created ? new Date(g.created).toLocaleDateString('sv-SE') : '', // local YYYY-MM-DD
+        g.owner?.name || '',
+        splitNumber(g.owner?.phone, lib)[0],
+        g.desc || '',
+      ];
+    })
+    .sort((x, y) => x[0].localeCompare(y[0]));
+}
+
+const SHEETS = {
+  admins: 'Admins only',
+  members: 'Members only',
+  all: 'Admins and members',
+  unique: 'Unique people',
+  summary: 'Groups summary',
+};
+
+function buildSheets(state, opts, lib) {
+  const members = flatten(state);
   return [
-    { name: SHEETS.admins, headers: HEADERS, rows: buildRows(members.filter((m) => m.admin), opts, lib) },
-    { name: SHEETS.members, headers: HEADERS, rows: buildRows(members.filter((m) => !m.admin), opts, lib) },
-    { name: SHEETS.all, headers: [...HEADERS, 'Role'], rows: buildRows(members, { ...opts, role: true }, lib) },
+    { name: SHEETS.admins, headers: PERSON_HEADERS, rows: buildRows(members.filter((m) => m.admin), opts, lib) },
+    { name: SHEETS.members, headers: PERSON_HEADERS, rows: buildRows(members.filter((m) => !m.admin), opts, lib) },
+    { name: SHEETS.all, headers: [...PERSON_HEADERS, 'Role'], rows: buildRows(members, { ...opts, role: true }, lib) },
+    { name: SHEETS.unique, headers: UNIQUE_HEADERS, rows: buildUnique(members, opts, lib) },
+    { name: SHEETS.summary, headers: SUMMARY_HEADERS, rows: buildSummary(state, lib) },
   ];
 }
 
-const WIDTHS = [32, 24, 24, 13, 26, 10];
+const WIDTHS = {
+  'Group Name': 32, Name: 24, 'Number with Country Code': 24, 'Country Code': 13, 'Number without Country Code': 26,
+  'In My Contacts': 15, Role: 10, Groups: 8, 'Admin In': 9, 'Group Names': 40, Admins: 8, Members: 9,
+  'Hidden Numbers': 15, Created: 12, 'Creator Name': 24, 'Creator Number': 18, Description: 50,
+};
 
 function makeWorkbook(sheets, XLSX) {
   const wb = XLSX.utils.book_new();
@@ -170,11 +264,13 @@ function makeWorkbook(sheets, XLSX) {
     for (let r = 0; r <= rows.length; r++) {
       for (let c = 0; c < headers.length; c++) {
         const ref = XLSX.utils.encode_cell({ r, c });
-        // Force text so Excel keeps "+91..." instead of showing 9.19877E+11.
-        ws[ref] = { t: 's', v: String(ws[ref]?.v ?? ''), z: '@' };
+        const v = ws[ref]?.v;
+        // Counts stay numbers so they can be summed. Everything else is text, so Excel keeps
+        // "+91..." instead of showing 9.19877E+11.
+        ws[ref] = typeof v === 'number' ? { t: 'n', v } : { t: 's', v: String(v ?? ''), z: '@' };
       }
     }
-    ws['!cols'] = headers.map((_, i) => ({ wch: WIDTHS[i] }));
+    ws['!cols'] = headers.map((h) => ({ wch: WIDTHS[h] || 14 }));
     ws['!autofilter'] = { ref: `A1:${XLSX.utils.encode_col(headers.length - 1)}${rows.length + 1}` };
     XLSX.utils.book_append_sheet(wb, ws, name);
   }
@@ -262,5 +358,8 @@ function boldHeaderXlsx(bytes, XLSX) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { scanWhatsApp, mergeScan, flatten, buildRows, buildSheets, makeWorkbook, exportFile, splitNumber, HEADERS, SHEETS };
+  module.exports = {
+    scanWhatsApp, mergeScan, flatten, buildRows, buildUnique, buildSummary, buildSheets, makeWorkbook, exportFile,
+    splitNumber, HEADERS, PERSON_HEADERS, UNIQUE_HEADERS, SUMMARY_HEADERS, SHEETS,
+  };
 }

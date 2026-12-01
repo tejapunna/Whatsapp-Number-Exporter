@@ -3,7 +3,7 @@ const DATA = {
   'model-storage': {
     contact: [
       { id: '919876543210@c.us', name: 'Ravi Kumar', pushname: 'Ravi' }, // saved name beats pushname
-      { id: { _serialized: '447911123456@c.us' }, pushname: 'Alice' },
+      { id: { _serialized: '447911123456@c.us' }, pushname: 'Alice', isMyContact: true }, // saved, no saved name
       { id: { user: '99912345', server: 'c.us' }, verifiedName: 'Acme Biz' }, // unparseable number
       { id: '111@lid', phoneNumber: '14155552671@c.us', notify: 'Bob' }, // lid -> phone
       { id: '222@lid', pushname: 'Hidden Hannah' }, // no phone mapping
@@ -11,8 +11,8 @@ const DATA = {
       { id: '918888877777@c.us', pushname: 'Meena' }, // plain member, not an admin
     ],
     'group-metadata': [
-      { id: 'g1@g.us', subject: 'Family' },
-      { id: { _serialized: 'g2@g.us' }, name: 'Work' },
+      { id: 'g1@g.us', subject: 'Family', creation: 1609502400, owner: '919876543210@c.us', desc: 'Family chat' }, // seconds
+      { id: { _serialized: 'g2@g.us' }, name: 'Work', creation: 1700000000000, owner: { _serialized: '111@lid' } }, // ms, lid owner
     ],
     chat: [
       { id: 'g3@g.us', formattedTitle: 'Cricket' },

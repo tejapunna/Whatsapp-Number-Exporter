@@ -18,7 +18,8 @@
 ## Features
 
 - **Exports admins and members** of every group with their name and phone number, split into country code and local number.
-- **Three sheets in every Excel file:** *Admins only*, *Members only*, and *Admins and members* with a Role column.
+- **Five sheets in every Excel file:** *Admins only*, *Members only*, *Admins and members* (with a Role column), *Unique people* (everyone once, with how many of your groups they're in), and *Groups summary* (counts, created date, creator and description for each group).
+- **"In My Contacts" column** shows whether you've saved each number in your contacts.
 - **Three formats:** Excel 97-2003 (`.xls`), modern Excel (`.xlsx`), and a printable A4 PDF report.
 - **Works offline.** It reads WhatsApp Web's local cache. There are no servers, no analytics, and no network requests.
 - **Builds up across scans.** Results are saved on your computer, and each scan adds new groups and refreshes old ones.
@@ -37,19 +38,20 @@
 
 ## Install
 
-The extension isn't on the Chrome Web Store, so you load it from source.
+The extension isn't on the Chrome Web Store, so you load it yourself. You don't need Node.js or any other tools.
 
-1. Download this repository: click **Code → Download ZIP** and unzip it, or clone it:
-   ```sh
-   git clone https://github.com/tejapunna/Whatsapp-Number-Exporter.git
-   ```
+1. Go to the [latest release](https://github.com/tejapunna/Whatsapp-Number-Exporter/releases/latest), download **whatsapp-number-exporter-v….zip** under **Assets**, and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
-3. Click **Load unpacked** and select the folder that contains `manifest.json`. In the ZIP download, that's the `Whatsapp-Number-Exporter-main` folder inside the one you unzipped.
+3. Click **Load unpacked** and select the unzipped folder (the one with `manifest.json` in it).
 4. Optional: click the puzzle-piece icon in the toolbar and pin **Whatsapp Number Exporter**.
 
-You don't need Node.js or `npm install` to use the extension. The libraries it needs are already in `lib/`.
+**Updating:** copy the new release's files over your existing extension folder, then click the reload icon on the extension's card in `chrome://extensions`. Your saved scans are kept. Loading it from a different folder installs a separate copy without your saved scans.
 
-To update, replace the folder with the new version, then click the reload icon on the extension's card in `chrome://extensions`. Your saved scans are kept.
+**From source:** you can also clone the repository and load its folder the same way:
+
+```sh
+git clone https://github.com/tejapunna/Whatsapp-Number-Exporter.git
+```
 
 ## Usage
 
@@ -62,7 +64,7 @@ To update, replace the folder with the new version, then click the reload icon o
    - **Include people with hidden numbers** (off by default) adds rows with an empty number.
    - **One row per person** merges a person who is in several groups into one row, with the group names joined by `, `.
 5. Export:
-   - **Excel (.xls)** or **.xlsx** downloads `wa-group-numbers-YYYY-MM-DD.xls` (or `.xlsx`) with three sheets (see [Sheets](#sheets)). Rows are sorted by group, then name, and the header rows are bold. The `.xlsx` file also has filter buttons on each header row.
+   - **Excel (.xls)** or **.xlsx** downloads `wa-group-numbers-YYYY-MM-DD.xls` (or `.xlsx`) with five sheets (see [Sheets](#sheets)). The header rows are bold. The `.xlsx` file also has filter buttons on each header row.
    - **PDF** opens a printable A4 report of admins and members in a new tab, with page numbers, and the print dialog opens on its own. Set **Destination** to **Save as PDF** and click **Save**.
 
 <p align="center">
@@ -73,18 +75,26 @@ To update, replace the folder with the new version, then click the reload icon o
 
 | Sheet | What's in it |
 |---|---|
-| **Admins only** | Every group's admins. |
+| **Admins only** | Every group's admins, sorted by group, then name. |
 | **Members only** | Every group's members who aren't admins. |
 | **Admins and members** | Everyone in every group, with a **Role** column (`Admin` or `Member`). Admins are listed first in each group. |
+| **Unique people** | Everyone once, however many groups they're in. People in the most of your groups come first. |
+| **Groups summary** | One row per group: how many admins, members and hidden numbers it has, plus its created date, creator and description. |
 
-Each sheet has these columns. The third sheet adds **Role** at the end.
+The first three sheets have these columns. *Admins and members* adds **Role** at the end.
 
-| Group Name | Name | Number with Country Code | Country Code | Number without Country Code |
-|---|---|---|---|---|
-| Family | Ravi Kumar | +919876543210 | +91 | 9876543210 |
+| Group Name | Name | Number with Country Code | Country Code | Number without Country Code | In My Contacts |
+|---|---|---|---|---|---|
+| Family | Ravi Kumar | +919876543210 | +91 | 9876543210 | Yes |
+
+*Unique people* has Name, the three number columns and In My Contacts, then **Groups** (how many of your groups they're in), **Admin In** (how many of those they admin) and **Group Names**.
+
+*Groups summary* has Group Name, **Admins**, **Members**, **Hidden Numbers**, **Created**, **Creator Name**, **Creator Number** and **Description**. The counts are real numbers, so you can add them up in Excel.
 
 - **Name** is the name you saved for the contact. If you haven't saved one, it's their WhatsApp profile name, then their business name. It's empty if none is known.
-- The country code is split with [libphonenumber-js](https://github.com/catamphetamine/libphonenumber-js). If a number can't be parsed, the full number goes in column 3 and columns 4 and 5 stay empty.
+- **In My Contacts** is `Yes` if the number is saved in your phone's contacts. It's empty for scans saved by versions before 2.1; scan again to fill it in.
+- The country code is split with [libphonenumber-js](https://github.com/catamphetamine/libphonenumber-js). If a number can't be parsed, the full number goes in the first number column and the other two stay empty.
+- **Created**, **Creator** and **Description** are blank when WhatsApp hasn't cached them. Opening the group's **Group info** panel usually fills them in on the next scan.
 - With **One row per person** on, the Role is `Admin` if the person is an admin in at least one of the groups listed in their row. The *Admins only* sheet shows exactly which groups they admin.
 
 ## Troubleshooting
@@ -118,7 +128,9 @@ WhatsApp Web's IndexedDB layout is undocumented and can change at any time. If s
 | Group name | `subject`, `name`, `formattedTitle` |
 | Members | `participants[]` entries (an ID, or an object with an ID) |
 | Admins | `admins[]`, `superAdmins[]`, and `participants[]` entries with `isAdmin`, `isSuperAdmin`, or `admin: "admin" / "superadmin"` |
+| Group details | `creation` (Unix seconds or milliseconds), `owner`, `desc` |
 | Person name (in priority order) | `name`, `pushname`, `notify`, `verifiedName` |
+| In my contacts | `isMyContact`, `isAddressBookContact`, or a saved `name` |
 | Hidden ID to phone | `phoneNumber` on an `@lid` record, or `lid` on a phone record |
 | IDs | strings, `{_serialized}`, `{user, server}`, or `{id: …}` (see `norm()`) |
 | Skipped stores | `SKIP_STORES` regex (message and media stores, which are large) |
@@ -147,7 +159,7 @@ npm test                          # unit tests + browser tests
 | `npm run vendor` | Copies updated libphonenumber-js and SheetJS bundles from `node_modules` into `lib/`. |
 | `node scripts/build-icons.js` | Re-renders `icons/icon*.png` after you edit `icons/icon.svg`. |
 
-The browser tests never contact WhatsApp. They intercept `https://web.whatsapp.com/` with a fake page that fills IndexedDB from `test/fixtures.js`, then drive the real popup: scan, stats, missing groups, `.xls` and `.xlsx` downloads with all three sheets (bold headers included), the PDF report in both layouts, saved data, merging and clearing.
+The browser tests never contact WhatsApp. They intercept `https://web.whatsapp.com/` with a fake page that fills IndexedDB from `test/fixtures.js`, then drive the real popup: scan, stats, missing groups, `.xls` and `.xlsx` downloads with all five sheets (bold headers included), the PDF report in both layouts, saved data, merging and clearing.
 
 ### Project structure
 
@@ -162,7 +174,19 @@ lib/                    Bundled libraries and their licenses
 scripts/                Icon build script
 test/                   Unit tests, browser tests and mock data
 docs/                   README screenshots
+.github/workflows/      Release workflow (builds the zip)
 ```
+
+### Making a release
+
+1. Set the new version in `manifest.json` and `package.json` (for example `2.2.0`), run `npm test`, and commit.
+2. Tag the commit and push the tag:
+   ```sh
+   git tag v2.2.0
+   git push origin v2.2.0
+   ```
+
+The [release workflow](.github/workflows/release.yml) checks that the tag matches `manifest.json`, zips only the files Chrome needs, and publishes a GitHub Release with the zip and install steps.
 
 ### How the bold headers work
 
@@ -179,7 +203,8 @@ Manifest V3 doesn't allow remote code, so the libraries are bundled in `lib/` wi
 
 - The `.xls` file has no filter buttons, because SheetJS doesn't write them in that format. The `.xlsx` file has them.
 - The PDF goes through the print dialog, which is one extra click. Downloading a PDF directly would need a PDF library, and those can't lay out Indic scripts correctly.
-- Scans saved by version 1 contain admins only. Scan again to add members.
+- Scans saved by version 1 contain admins only, and scans saved before 2.1 have no contacts flag or group details. Scan again to fill them in.
+- The PDF report lists admins and members. The unique-people and group-summary views are in the Excel files only.
 
 ## Contributing
 
