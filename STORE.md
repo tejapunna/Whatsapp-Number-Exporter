@@ -6,7 +6,7 @@ Everything needed to publish **Number Exporter for WhatsApp** on the Chrome Web 
 
 1. Register as a Chrome Web Store developer (one-time US$5 fee) with the Google account you want to publish from, and verify its email address.
 2. In the dashboard's **Account** tab, fill in the publisher name and contact email, and answer the trader question (EU Digital Services Act). A free extension published as an individual is normally "non-trader".
-3. Download the upload file: **whatsapp-number-exporter-v2.2.0.zip** from the [latest release](https://github.com/tejapunna/Whatsapp-Number-Exporter/releases/latest). This is the same zip people load unpacked, with `manifest.json` at its root.
+3. Download the upload file: **whatsapp-number-exporter-v….zip** (the newest version) from the [latest release](https://github.com/tejapunna/Whatsapp-Number-Exporter/releases/latest). This is the same zip people load unpacked, with `manifest.json` at its root.
 
 Then click **New item**, upload the zip, and fill in the tabs below.
 
@@ -25,13 +25,16 @@ Export the names and phone numbers of the admins and members of your WhatsApp gr
 How it works
 1. Open web.whatsapp.com and log in.
 2. Click the extension icon, then Scan groups.
-3. Download an Excel file (.xls or .xlsx) or a printable PDF.
+3. Download an Excel file (.xls or .xlsx), a printable PDF, a CSV, or a contacts file (.vcf), or copy the numbers.
 
 What you get
 • Admins only, Members only, and Admins and members sheets, each with the group name, the person's name, and their number with the country code split out
 • A Unique people sheet: everyone once, with how many of your groups they're in
 • A Groups summary sheet: admins, members and hidden numbers per group, plus the created date, creator and description
+• A Changes sheet and popup list showing who joined or left your groups since the previous scan
 • An "In My Contacts" column showing whether you've saved each number
+• Filters to export only the groups you pick, or only one country's numbers
+• A contacts file (.vcf) for your phone or Google Contacts that skips people you've already saved
 • Numbers stored as text, so Excel keeps the leading + and the full number
 • A PDF report that shows names in any language, including Hindi, Telugu, Tamil and Arabic
 
@@ -75,7 +78,7 @@ The screenshots use made-up test data, not real people.
 **Single purpose:**
 
 ```
-Export the names and phone numbers of the admins and members of the user's own WhatsApp groups, read from WhatsApp Web's local cache in the user's browser, to an Excel or PDF file on the user's computer.
+Export the names and phone numbers of the admins and members of the user's own WhatsApp groups, read from WhatsApp Web's local cache in the user's browser, to a file on the user's computer (Excel, PDF, CSV or a contacts file) or to the clipboard.
 ```
 
 **Permission justifications:**

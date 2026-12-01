@@ -5,12 +5,17 @@
 <h1 align="center">Number Exporter for WhatsApp</h1>
 
 <p align="center">
+  <a href="https://github.com/tejapunna/Whatsapp-Number-Exporter/actions/workflows/test.yml"><img src="https://github.com/tejapunna/Whatsapp-Number-Exporter/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/tejapunna/Whatsapp-Number-Exporter/releases/latest"><img src="https://img.shields.io/github/v/release/tejapunna/Whatsapp-Number-Exporter" alt="Latest release"></a>
+</p>
+
+<p align="center">
   A Chrome extension that exports the phone numbers of the admins and members of every WhatsApp group you're in, to Excel or PDF.<br>
   It reads your own logged-in WhatsApp Web session, and nothing leaves your browser.
 </p>
 
 <p align="center">
-  <img src="docs/popup.png" width="300" alt="The extension popup after a scan: 3 groups, 7 admins, 5 members, 2 hidden numbers, with Excel, .xlsx and PDF export buttons">
+  <img src="docs/popup.png" width="300" alt="The extension popup after a scan: 3 groups, 7 admins, 5 members, 2 hidden numbers, with filters and Excel, PDF, CSV, contacts and copy export buttons">
 </p>
 
 > **Not affiliated with, endorsed by, or connected to WhatsApp or Meta Platforms, Inc.** "WhatsApp" is a trademark of its owner.
@@ -18,9 +23,11 @@
 ## Features
 
 - **Exports admins and members** of every group with their name and phone number, split into country code and local number.
-- **Five sheets in every Excel file:** *Admins only*, *Members only*, *Admins and members* (with a Role column), *Unique people* (everyone once, with how many of your groups they're in), and *Groups summary* (counts, created date, creator and description for each group).
+- **Six sheets in every Excel file:** *Admins only*, *Members only*, *Admins and members* (with a Role column), *Unique people* (everyone once, with how many of your groups they're in), *Groups summary* (counts, created date, creator and description for each group), and *Changes since last scan*.
 - **"In My Contacts" column** shows whether you've saved each number in your contacts.
-- **Three formats:** Excel 97-2003 (`.xls`), modern Excel (`.xlsx`), and a printable A4 PDF report.
+- **Many formats:** Excel 97-2003 (`.xls`), modern Excel (`.xlsx`), a printable A4 PDF report, CSV, a contacts file (`.vcf`) for your phone or Google Contacts, or every number copied to the clipboard.
+- **Filters:** export only the groups you pick, or only numbers from one country.
+- **Who joined and left:** each scan shows who joined or left your groups since the previous scan.
 - **Works offline.** It reads WhatsApp Web's local cache. There are no servers, no analytics, and no network requests.
 - **Builds up across scans.** Results are saved on your computer, and each scan adds new groups and refreshes old ones.
 - **Shows what's missing.** It lists the groups whose members WhatsApp hasn't cached yet, so you know which ones to open.
@@ -62,12 +69,19 @@ git clone https://github.com/tejapunna/Whatsapp-Number-Exporter.git
 3. The popup shows how many groups, admins, members and hidden numbers it found. Members are people in a group who aren't admins.
    - If a group appears in a new scan, its saved list is replaced, so people who left drop out. Groups missing from the new scan keep their saved lists.
    - **Groups still need member data** lists the groups whose names WhatsApp has cached but whose members it hasn't. Open each one's **Group info** panel in WhatsApp, then scan again.
-4. Choose your options:
+   - From the second scan on, a box shows who **joined** or **left** each group since the previous scan. It compares only groups that were in both scans, using what WhatsApp had cached each time, so a large group that was only partly cached can show people as "left" who are still there.
+4. Narrow it down with **Filters** (optional). The numbers in the popup update as you change them, and every export follows them.
+   - **Groups:** open the list, search by name, and tick the groups you want. **Select all** and **Clear** are at the top.
+   - **Country:** pick a country to export only its numbers. People with hidden or unrecognised numbers are left out while a country is picked.
+5. Choose your options:
    - **Include people with hidden numbers** (off by default) adds rows with an empty number.
    - **One row per person** merges a person who is in several groups into one row, with the group names joined by `, `.
-5. Export:
-   - **Excel (.xls)** or **.xlsx** downloads `wa-group-numbers-YYYY-MM-DD.xls` (or `.xlsx`) with five sheets (see [Sheets](#sheets)). The header rows are bold. The `.xlsx` file also has filter buttons on each header row.
+6. Export:
+   - **Excel (.xls)** or **.xlsx** downloads `wa-group-numbers-YYYY-MM-DD.xls` (or `.xlsx`) with six sheets (see [Sheets](#sheets)). The header rows are bold. The `.xlsx` file also has filter buttons on each header row.
    - **PDF** opens a printable A4 report of admins and members in a new tab, with page numbers, and the print dialog opens on its own. Set **Destination** to **Save as PDF** and click **Save**.
+   - **CSV** downloads the *Admins and members* sheet as `.csv`, for Google Sheets or other tools. In Excel, use the Excel files instead: Excel turns long numbers in CSV files into `9.19877E+11`.
+   - **Contacts** downloads a `.vcf` file with one contact per number, which you can import into your phone or Google Contacts. People already in your contacts are skipped, so importing doesn't create duplicates. Each contact's note lists their WhatsApp groups.
+   - **Copy** puts every number on the clipboard, one per line, with its country code.
 
 <p align="center">
   <img src="docs/report.png" width="640" alt="The PDF report: each group's admins and members listed under the group name, with name, role, full number, country code and local number columns">
@@ -82,6 +96,7 @@ git clone https://github.com/tejapunna/Whatsapp-Number-Exporter.git
 | **Admins and members** | Everyone in every group, with a **Role** column (`Admin` or `Member`). Admins are listed first in each group. |
 | **Unique people** | Everyone once, however many groups they're in. People in the most of your groups come first. |
 | **Groups summary** | One row per group: how many admins, members and hidden numbers it has, plus its created date, creator and description. |
+| **Changes since last scan** | Who joined or left each group between your last two scans: Group Name, Name, Number with Country Code and **Change** (`Joined` or `Left`). Empty until you've scanned twice. |
 
 The first three sheets have these columns. *Admins and members* adds **Role** at the end.
 
@@ -117,7 +132,8 @@ Some members appear in WhatsApp with a private ID (`…@lid`) instead of a phone
 ## Supported browsers and systems
 
 - **Browsers:** Chrome, Edge, Brave, Opera, Vivaldi and Chromium on Windows, macOS, Linux and ChromeOS. Firefox and Safari aren't supported, and mobile browsers don't run extensions.
-- **Tested on:** Chrome and Chromium on Windows 11, and the exports in Excel 16 on Windows. Nothing in the code depends on the operating system, but macOS and Linux haven't been tested yet.
+- **Tested on:** Windows, macOS and Linux. The full test suite runs on all three in GitHub Actions for every change, loading the extension into Chromium. The Excel files were also checked in Excel 16 on Windows.
+- **Fonts:** Segoe UI on Windows, the system font on macOS, and Noto Sans, Ubuntu or Cantarell on Linux.
 - **Linux with Snap Chromium (Ubuntu's default):** put the extension folder inside your home folder, and not in a hidden folder, or **Load unpacked** can't read it.
 
 ## If WhatsApp changes its cache
@@ -161,7 +177,9 @@ npm test                          # unit tests + browser tests
 | `npm run vendor` | Copies updated libphonenumber-js and SheetJS bundles from `node_modules` into `lib/`. |
 | `node scripts/build-icons.js` | Re-renders `icons/icon*.png` after you edit `icons/icon.svg`. |
 
-The browser tests never contact WhatsApp. They intercept `https://web.whatsapp.com/` with a fake page that fills IndexedDB from `test/fixtures.js`, then drive the real popup: scan, stats, missing groups, `.xls` and `.xlsx` downloads with all five sheets (bold headers included), the PDF report in both layouts, saved data, merging and clearing.
+The browser tests never contact WhatsApp. They intercept `https://web.whatsapp.com/` with a fake page that fills IndexedDB from `test/fixtures.js`, then drive the real popup: scan, stats, missing groups, `.xls` and `.xlsx` downloads with all six sheets (bold headers included), CSV, contacts and copy, the group and country filters, who joined and left, the PDF report in both layouts, saved data, merging and clearing.
+
+The [Tests workflow](.github/workflows/test.yml) runs `npm test` on Linux, macOS and Windows for every push and pull request.
 
 ### Project structure
 
@@ -213,7 +231,8 @@ Manifest V3 doesn't allow remote code, so the libraries are bundled in `lib/` wi
 - The `.xls` file has no filter buttons, because SheetJS doesn't write them in that format. The `.xlsx` file has them.
 - The PDF goes through the print dialog, which is one extra click. Downloading a PDF directly would need a PDF library, and those can't lay out Indic scripts correctly.
 - Scans saved by version 1 contain admins only, and scans saved before 2.1 have no contacts flag or group details. Scan again to fill them in.
-- The PDF report lists admins and members. The unique-people and group-summary views are in the Excel files only.
+- The PDF report lists admins and members. The unique-people, group-summary and changes views are in the Excel files only.
+- The contacts file isn't folded at 75 characters per line as the vCard standard suggests. Google, Apple and Android contacts import it fine.
 
 ## Contributing
 
